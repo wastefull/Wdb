@@ -9,6 +9,9 @@ source of truth is `user_profiles.role`.
 - `staff`: operational and editorial capabilities
 - `admin`: full administrative capabilities
 
+New `@wastefull.org` accounts initially receive `staff`; other accounts receive
+`user`. Subsequent sign-ins preserve roles assigned by an administrator.
+
 Server-side authorization is authoritative. Hiding a client control is not an
 authorization boundary.
 

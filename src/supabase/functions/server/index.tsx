@@ -806,18 +806,32 @@ function _roleClient() {
 }
 
 async function getUserRole(userId: string): Promise<string> {
-  const { data } = await _roleClient()
+  const { data, error } = await _roleClient()
     .from("user_profiles")
     .select("role")
     .eq("id", userId)
     .maybeSingle();
+  if (error) throw error;
   return data?.role || "user";
 }
 
-async function setUserRole(userId: string, role: string): Promise<void> {
-  await _roleClient()
+async function setUserRole(
+  userId: string,
+  email: string,
+  role: string,
+): Promise<void> {
+  const { error } = await _roleClient()
     .from("user_profiles")
-    .upsert({ id: userId, role }, { onConflict: "id" });
+    .upsert({ id: userId, email, role }, { onConflict: "id" });
+  if (error) throw error;
+}
+
+async function ensureUserRole(userId: string, email: string): Promise<void> {
+  const { error } = await _roleClient().from("user_profiles").upsert(
+    { id: userId, email, role: getInitialRole(email) },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (error) throw error;
 }
 
 // Middleware to verify admin role
@@ -1617,28 +1631,12 @@ app.post("/make-server-17cae920/auth/verify-magic-link", async (c) => {
       } else {
         userData = newUser;
 
-        // Initialize user role in Postgres
-        const initialRole = getInitialRole(trimmedEmail);
-        await setUserRole(userData.user.id, initialRole);
-        log.log(
-          `New magic link user created: ${trimmedEmail} (role: ${initialRole})`,
-        );
+        log.log(`New magic link user created: ${trimmedEmail}`);
       }
     }
 
-    // Ensure role is set for existing users (ignoreDuplicates won't help here
-    // since the row already exists — use upsert without ignoreDuplicates only
-    // if the current role is the default).
-    const currentRole = await getUserRole(userData.user.id);
-    if (currentRole === "user") {
-      const initialRole = getInitialRole(trimmedEmail);
-      if (initialRole !== "user") {
-        await setUserRole(userData.user.id, initialRole);
-        log.log(
-          `Role upgraded for existing user: ${trimmedEmail} (role: ${initialRole})`,
-        );
-      }
-    }
+    // Initialize missing profiles without overriding an administrator's role choice.
+    await ensureUserRole(userData.user.id, userData.user.email || trimmedEmail);
 
     // Mark token as used
     await kv.set(`magic_token:${token}`, {
@@ -1807,12 +1805,7 @@ app.post(
         );
       }
 
-      const existingRole = await getUserRole(canonicalUserId);
-      if (existingRole === "user") {
-        const initialRole = getInitialRole(canonicalUser.email || authEmail);
-        if (initialRole !== "user")
-          await setUserRole(canonicalUserId, initialRole);
-      }
+      await ensureUserRole(canonicalUserId, canonicalUser.email || authEmail);
 
       const accessTokenForSession = crypto.randomUUID();
       const sessionExpiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
@@ -2731,13 +2724,14 @@ app.get("/make-server-17cae920/users", verifyAuth, verifyAdmin, async (c) => {
     // Get roles for all users
     const usersWithRoles = await Promise.all(
       data.users.map(async (user) => {
-        const { data: _profileRow } = await supabase
+        const { data: _profileRow, error: profileError } = await supabase
           .from("user_profiles")
           .select("name, last_signin_at, role")
           .eq("id", user.id)
           .maybeSingle();
+        if (profileError) throw profileError;
 
-        const role = _profileRow?.role || getInitialRole(user.email || "");
+        const role = _profileRow?.role || "user";
 
         // Prefer Postgres-tracked last sign-in; fall back to Supabase Auth field
         const lastSignInAt =
@@ -2788,7 +2782,13 @@ app.put(
 
       // Get old role for audit log, then update
       const oldRole = await getUserRole(userId);
-      await setUserRole(userId, role);
+      const { data: userData, error: userError } = await _roleClient()
+        .auth.admin.getUserById(userId);
+      if (userError) throw userError;
+      if (!userData.user?.email) {
+        return c.json({ error: "User not found or missing email" }, 404);
+      }
+      await setUserRole(userId, userData.user.email, role);
 
       // Audit log
       await createAuditLog({
