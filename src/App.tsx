@@ -1446,8 +1446,8 @@ function AppContent() {
                     )}
                   </div>
 
-                  {/* Right panel */}
-                  {showLeaderboardPanel && (
+                  {/* Right panel - hidden for the time being */}
+                  {false && showLeaderboardPanel && (
                     <Sidebar
                       side="right"
                       label="Top Contributors"

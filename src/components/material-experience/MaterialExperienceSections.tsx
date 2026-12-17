@@ -120,16 +120,21 @@ export function SectionHeading({
       <h2 id={section.heading.id}>
         {number}. {section.title}
       </h2>
+
       <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-        {heading.hasVariables ? (
-          <span
-            dangerouslySetInnerHTML={{
-              __html: heading.description.replace("{}", variable ?? ""),
-            }}
-          />
-        ) : (
-          heading.description
-        )}
+        <details>
+          <summary>About this section</summary>
+
+          {heading.hasVariables ? (
+            <span
+              dangerouslySetInnerHTML={{
+                __html: heading.description.replace("{}", variable ?? ""),
+              }}
+            />
+          ) : (
+            heading.description
+          )}
+        </details>
       </p>
     </div>
   );

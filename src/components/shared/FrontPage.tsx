@@ -7,12 +7,10 @@ import { SearchBar, SearchSuggestionChips } from "../search";
 import type { SearchSuggestion } from "../search/SearchBar";
 import { MaterialForm } from "../forms";
 import { LoadingPlaceholder } from "./LoadingPlaceholder";
-import { LogoLink } from "./LogoLink";
 import { MaterialsDonutChart } from "./MaterialsDonutChart";
 import { OfflineNoticeBox } from "./OfflineNoticeBox";
 import { Welcome } from "./Welcome";
 import { PopularArticles } from "./PopularArticles";
-import { getTotalArticleCount } from "../../utils/materialArticles";
 
 interface FrontPageProps {
   searchQuery: string;
@@ -54,20 +52,6 @@ export function FrontPage({
       {/* Centered content */}
       <div className="flex flex-col items-center justify-center mb-6 max-w-2xl mx-auto ">
         <div className="w-full flex flex-col justify-center items-center gap-4">
-          {/* Welcome hint */}
-          <main>
-            <h1 className="text-center p-5 size-3xl text-earth">
-              What do you want to keep out of the landfill?
-            </h1>
-            <h2 className="text-center pb-4">
-              {" "}
-              <p className="text-normal text-black/50 ">
-                Search {materials.length} community-contributed materials for
-                compost, recycle, and upcycle options
-              </p>
-            </h2>
-          </main>
-
           {/* Search bar */}
           <div className="flex flex-col items-center gap-1 w-full">
             <SearchBar
@@ -79,6 +63,13 @@ export function FrontPage({
                 navigateToSearchResults(query);
               }}
             />
+            <h2 className="text-center pb-4">
+              {" "}
+              <p className="text-normal text-black/50 ">
+                Search {materials.length} community-contributed materials for
+                compost, recycle, and upcycle options
+              </p>
+            </h2>
             <SearchSuggestionChips searchValue={searchQuery} />
           </div>
 
